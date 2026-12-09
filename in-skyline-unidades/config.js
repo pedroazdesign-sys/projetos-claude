@@ -10,5 +10,13 @@ window.SKYLINE_CONFIG = {
   // Link da planilha no Google Sheets (só para o botão "Abrir a planilha"). Opcional.
   planilhaLink: '',
   // De quanto em quanto tempo o mapa relê a planilha (segundos, mínimo 20).
-  intervaloSegundos: 60
+  intervaloSegundos: 60,
+  // Cores das unidades por status (valem para todos que abrem o mapa). Use códigos HEX.
+  // Apague as barras "//" da linha que quiser trocar. No painel "Planilha" também dá para testar cores só no seu aparelho.
+  cores: {
+    // disponivel: '#EDE9E3',
+    // reservado:  '#C9A985',
+    // especifico: '#3580B0',
+    // vendido:    '#4A5563'
+  }
 };

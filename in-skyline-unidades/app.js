@@ -11,12 +11,26 @@ const UNIDADES = DADOS.unidades;
 const F = 'assets/fotos/', P = 'assets/plantas/';
 
 const STATUS = {
-  disponivel: { nome: 'Disponível',            c: '#F59A4B', t: '#2B1405' },
-  reservado:  { nome: 'Reservado',             c: '#8EC3EE', t: '#0A2136' },
-  especifico: { nome: 'Propósito específico',  c: '#CDBB9C', t: '#2A2216' },
-  vendido:    { nome: 'Vendido',               c: '#33424A', t: '#93A4AC' }
+  disponivel: { nome: 'Disponível',            c: '#EDE9E3', t: '#0F151C' },
+  reservado:  { nome: 'Reservado',             c: '#C9A985', t: '#0F151C' },
+  especifico: { nome: 'Propósito específico',  c: '#3580B0', t: '#EEF2F4' },
+  vendido:    { nome: 'Vendido',               c: '#4A5563', t: '#EEF2F4' }
 };
 const ORDEM = ['disponivel', 'reservado', 'especifico', 'vendido'];
+/* Cores de status: padrão acima (paleta do manual de marca) → config.js (cores: {...}) → ajuste feito no painel Planilha, neste aparelho */
+const CORES_PADRAO = Object.fromEntries(ORDEM.map((s) => [s, STATUS[s].c]));
+function textoSobre(hex) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 140 ? '#0F151C' : '#EEF2F4'; }
+(function aplicarCores() {
+  let salvas = {}; try { salvas = JSON.parse(localStorage.getItem('skyline-cores') || '{}'); } catch (e) {}
+  const cfg = (window.SKYLINE_CONFIG && window.SKYLINE_CONFIG.cores) || {};
+  ORDEM.forEach((s) => {
+    const c = [salvas[s], cfg[s]].find((v) => /^#[0-9a-f]{6}$/i.test(v || ''));
+    if (c) STATUS[s].c = c;
+    STATUS[s].t = textoSobre(STATUS[s].c);
+    document.documentElement.style.setProperty('--st-' + s, STATUS[s].c);
+    document.documentElement.style.setProperty('--st-' + s + '-t', STATUS[s].t);
+  });
+})();
 
 const RUA_FRENTE = 'Av. Antônio Coelho de Carvalho';
 const RUA_COSTA = 'Av. Henrique Galucio';
@@ -35,8 +49,8 @@ function ventoDe(u) {
 }
 
 const TIPOLOGIA = {
-  1: '1 suíte', 2: '1 suíte', 3: '1 quarto', 4: '1 quarto', 5: '1 quarto',
-  6: 'Studio', 7: '1 quarto', 8: 'Studio', 9: '1 suíte'
+  1: '2 quartos', 2: '2 quartos', 3: '1 suíte', 4: '1 suíte', 5: '1 suíte',
+  6: 'Studio', 7: '1 suíte', 8: 'Studio', 9: '1 suíte' // conforme o book técnico V4
 };
 
 const NOME_FOTO = {
@@ -52,11 +66,11 @@ const NOME_FOTO = {
   'sala-comercial': 'Sala comercial', 'comercial-04': 'Escritório com sala de reunião',
   'comercial-02': 'Business à noite', 'comercial-03': 'Pavimentos Business',
   'lobby': 'Hall de pé-direito duplo', 'entrada': 'Entrada', 'coffee': 'IN Coffee', 'cowork': 'Cowork-IN',
-  'gourmet': 'IN Gourmet', 'academia': 'IN Fit', 'massagem': 'Wellness',
+  'gourmet': 'IN Gourmet', 'academia': 'CX Wellness Club · academia', 'massagem': 'CX Wellness Club · massagem',
   'piscina-01': 'IN Pool', 'piscina-02': 'Bar da piscina', 'piscina-03': 'Solarium', 'piscina-04': 'Borda infinita',
   'piscina-05': 'IN Pool, panorâmica', 'piscina-06': 'Espreguiçadeiras', 'estacionamento': 'Garagem',
-  'fachada-01': 'Fachada', 'fachada-02': 'Fachada', 'fachada-03': 'Fachada ao entardecer', 'fachada-montagem': 'O IN Skyline no horizonte de Macapá',
-  'fachada-10k': 'Fachada ao entardecer', 'fachada-aerea': 'Vista aérea', 'fachada-06': 'A torre vista do térreo', 'fachada-led': 'Embasamento com LED',
+  'fachada-01': 'Fachada', 'fachada-02': 'Lateral leste, vista da avenida', 'fachada-03': 'Fachada ao entardecer', 'fachada-montagem': 'O IN Skyline no horizonte de Macapá',
+  'fachada-10k': 'Fachada ao entardecer', 'fachada-06-clouds': 'A torre vista da entrada', 'fachada-aerea': 'Vista aérea', 'fachada-06': 'A torre vista do térreo', 'fachada-led': 'Embasamento com LED',
   'entrada-led': 'Entrada à noite', 'lobby-elevadores': 'Hall dos elevadores', 'refeitorio': 'Refeitório',
   'int-1-3-sala-01': 'Junção 01 + 03 · sala', 'int-1-3-sala-02': 'Junção 01 + 03 · sala e cozinha',
   'sala-corporativo': 'Escritório corporativo', 'sala-medico': 'Consultório médico', 'sala-arquitetura': 'Escritório de arquitetura',
@@ -67,7 +81,7 @@ const NOME_FOTO = {
 const FOTOS_AP = {
   1: ['apto-01-sala', 'apto-01-cozinha', 'apto-01-quarto', 'apto-01-suite'],
   2: ['apto-02-sala', 'apto-02-quarto', 'apto-02-suite'],
-  3: [],
+  3: ['apto-05-sala-01', 'apto-05-sala-02', 'apto-05-suite'],
   4: ['apto-04-sala', 'apto-04-cozinha', 'apto-04-quarto'],
   5: ['apto-05-sala-01', 'apto-05-sala-02', 'apto-05-suite'],
   6: ['apto-06-08-sala', 'apto-06-08-cozinha', 'apto-06-08-quarto'],
@@ -76,12 +90,13 @@ const FOTOS_AP = {
   9: ['apto-09-estar', 'apto-09-cozinha', 'apto-09-quarto']
 };
 const NOTA_FOTO_AP = {
-  5: 'Perspectivas do final 05.',
+  3: 'Os finais 03, 05 e 07 têm a mesma tipologia (1 suíte). As perspectivas são do 05, como no book técnico.',
+  5: 'Perspectivas da tipologia dos finais 03, 05 e 07.',
   7: 'O final 07 é espelhado do 05; as perspectivas são do 05.',
   6: 'Perspectivas dos finais 06 e 08, que têm a mesma planta.',
   8: 'Perspectivas dos finais 06 e 08, que têm a mesma planta.'
 };
-const FOTOS_SL = ['sala-comercial', 'comercial-04', 'comercial-02', 'comercial-03'];
+const FOTOS_SL = []; // as imagens antigas das salas saíram: ficam só os renders oficiais atuais, por layout
 /* Layouts sugeridos para as salas (plantas humanizadas novas). f = finais em que o layout se aplica; a = só nesse andar */
 const LAYOUTS_SL = [
   { s: 'com-corporativo', foto: 'sala-corporativo', nome: 'Escritório corporativo', c: 'Salas 01 a 04 integradas', f: [1, 2, 3, 4] },
@@ -109,11 +124,11 @@ const PLANTAS_AP = {
 };
 const INTEGRACAO = {
   plantas: [
-    { s: 'modular-b-1400', c: 'Dois a dois: 01 + 03 (76,25 m²) e 02 + 04 (84,52 m²)', p: 'Dois a dois' },
-    { s: 'modular-c-1400', c: 'Os quatro unidos: 169,39 m², quatro suítes', p: 'Os quatro' },
-    { s: 'tipo-1-3-1400', c: 'Junção 01 + 03 · 76,25 m²', f: [1, 3] },
-    { s: 'tipo-2-4-1400', c: 'Junção 02 + 04 · 84,52 m²', f: [2, 4] },
-    { s: 'tipo-1-2-3-4-1400', c: 'Junção dos quatro · 169,39 m², quatro suítes' }
+    { s: 'modular-b-1400', c: 'Dois a dois: 01 + 03 (76,21 m²) e 02 + 04 (84,43 m²)', p: 'Dois a dois' },
+    { s: 'modular-c-1400', c: 'Os quatro unidos: 160,64 m² de área privativa (169,39 m² de área útil), até quatro suítes', p: 'Os quatro' },
+    { s: 'tipo-1-3-1400', c: 'Junção 01 + 03 · 76,21 m²', f: [1, 3] },
+    { s: 'tipo-2-4-1400', c: 'Junção 02 + 04 · 84,43 m²', f: [2, 4] },
+    { s: 'tipo-1-2-3-4-1400', c: 'Junção dos quatro · 160,64 m² privativos (169,39 m² úteis), até quatro suítes' }
   ],
   fotos13: ['int-1-3-sala-01', 'int-1-3-sala-02'],
   fotos24: ['int-2-4-sala-01', 'int-2-4-sala-02', 'int-2-4-cozinha'],
@@ -122,17 +137,17 @@ const INTEGRACAO = {
 
 /* Notas da planilha para unidades de propósito específico */
 function notaEspecifico(u) {
-  if (u.andar === 3) return 'Direcionada a profissionais que aproveitam o espaço garden ou a baixa altura: médicos, odontólogos, arquitetos.';
+  if (u.andar === 3) return 'Pavimento Garden: salas com jardim privativo, logo acima da garagem. Direcionadas a clínicas, consultórios e serviços de saúde.';
   if ([5, 10, 11].includes(u.andar)) return 'Andar direcionado à venda de 4 ou mais salas conjugadas.';
   if ([4, 12, 13].includes(u.andar)) return 'Andar direcionado à venda do pavimento inteiro (329,88 m²).';
-  if (u.tipo === 'AP' && u.final <= 4) return 'Direcionada à venda conjugada das unidades 01 a 04 (até 169,39 m² com quatro suítes).';
+  if (u.tipo === 'AP' && u.final <= 4) return 'Direcionada à venda conjugada das unidades 01 a 04: juntas somam 160,64 m² de área privativa, com até quatro suítes.';
   return 'Unidade reservada para uma estratégia de venda específica. Consulte a gestão comercial.';
 }
 
 const AREAS_COMUNS = [
-  { id: 'fachada', nome: 'O edifício', onde: 'IN Skyline', txt: 'Torre de uso misto no Bairro Central de Macapá: subsolo, térreo e dois pilotis de garagem, Business do 3º ao 13º, Residence do 14º ao 26º, rooftop no 27º e a cobertura duplex no 28º e 29º.', fotos: ['fachada-10k', 'fachada-aerea', 'fachada-06', 'fachada-led', 'fachada-montagem', 'fachada-02', 'fachada-03', 'comercial-02', 'comercial-03'] },
-  { id: 'pool', nome: 'IN Pool', onde: 'Rooftop · 27º pavimento', txt: 'Piscina de borda infinita no rooftop, com solarium, bar e lounge, ao lado da academia e do espaço gourmet.', plantas: [['comum-rooftop', 'Rooftop · 27º pavimento']], fotos: ['piscina-01', 'piscina-04', 'piscina-02', 'piscina-03', 'piscina-05', 'piscina-06'] },
-  { id: 'fit', nome: 'IN Fit e Wellness', onde: 'Rooftop · 27º pavimento', txt: 'Academia para quem mora e para quem trabalha no edifício, e sala de massagem.', fotos: ['academia', 'massagem'] },
+  { id: 'fachada', nome: 'O edifício', onde: 'IN Skyline', txt: 'Torre de uso misto no Bairro Central de Macapá: subsolo, térreo e dois pilotis de garagem, Business do 3º ao 13º (com o pavimento Garden no 3º), Residence do 14º ao 26º e o rooftop no 27º.', fotos: ['fachada-10k', 'fachada-02', 'fachada-aerea', 'fachada-06', 'fachada-06-clouds', 'fachada-03', 'fachada-led', 'entrada', 'fachada-montagem'] },
+  { id: 'pool', nome: 'IN Pool', onde: 'Rooftop · 27º pavimento', txt: 'Piscina de borda infinita no rooftop, com solarium, bar e lounge, ao lado do CX Wellness Club e do IN Gourmet.', plantas: [['comum-rooftop', 'Rooftop · 27º pavimento']], fotos: ['piscina-01', 'piscina-04', 'piscina-02', 'piscina-03', 'piscina-05', 'piscina-06'] },
+  { id: 'fit', nome: 'CX Wellness Club', onde: 'Rooftop · 27º pavimento', txt: 'Academia para quem mora e para quem trabalha no edifício, e sala de massagem.', fotos: ['academia', 'massagem'] },
   { id: 'gourmet', nome: 'IN Gourmet', onde: 'Rooftop · 27º pavimento', txt: 'Espaço para receber, com cozinha, jantar e estar integrados.', fotos: ['gourmet'] },
   { id: 'hall', nome: 'Hall e IN Coffee', onde: 'Térreo', txt: 'Hall de pé-direito duplo com recepção 24 h e o IN Coffee integrado à recepção.', plantas: [['comum-terreo', 'Térreo']], fotos: ['lobby', 'lobby-elevadores', 'coffee', 'entrada', 'entrada-led'] },
   { id: 'cowork', nome: 'Cowork-IN', onde: 'Térreo', txt: 'Ambiente para home office, estudo e reunião de negócios.', fotos: ['cowork'] },
@@ -425,8 +440,9 @@ function rua(z, larg) {
   faixaChao(-900, 900, z - larg / 2 - 3.2, z - larg / 2, MAT.calcada, -0.03);
   faixaChao(-900, 900, z + larg / 2, z + larg / 2 + 3.2, MAT.calcada, -0.03);
 }
+const Z_RUA_COSTA = -88;
 const _nRuas = cena.children.length;
-rua(26.5, 12); rua(-31.5, 11); // o lote do projeto vai de z = −22,8 a 17,2
+rua(26.5, 12); rua(Z_RUA_COSTA, 11); // o lote vai de z = −22,8 a 17,2; a Henrique Galúcio fica na outra face da quadra (≈ 115 m entre os eixos das avenidas)
 const grupoRuas = new THREE.Group(); cena.children.slice(_nRuas).forEach((o) => grupoRuas.add(o)); cena.add(grupoRuas);
 const PX0 = -15.6, PX1 = 15.6, PZ0 = -10.2, PZ1 = 9.8;
 const grupoProcBase = new THREE.Group(); cena.add(grupoProcBase); // prédio desenhado por código (reserva)
@@ -1049,8 +1065,8 @@ function materialDoModelo(m, mesh) {
         '  vec2 g = vUv * uCells; vec2 id = floor(g); vec2 f = fract(g);',
         '  vec3 dv = normalize(vW - cameraPosition);',
         '  vec3 dir = vec3(dot(dv, uU), dv.y, max(abs(dot(dv, uN)), 0.02));',
-        '  float k = uRes > 0.5 ? 2.0 + floor(hh(vec2(id.y, 7.0)) * 2.0) : 3.0 + floor(hh(vec2(id.y, 3.0)) * 4.0);',
-        '  float gx = g.x + floor(hh(vec2(id.y, 1.0)) * k); float rx = floor(gx / k);',
+        '  float k = uRes > 0.5 ? 2.0 + floor(hh(vec2(id.y, 7.0)) * 2.0) : max(2.0, floor(4.3 / uSize.x + 0.5));', // salas: módulo fixo (~4,3 m), igual em todos os andares
+        '  float gx = uRes > 0.5 ? g.x + floor(hh(vec2(id.y, 1.0)) * k) : g.x; float rx = floor(gx / k);',
         '  float W = k * uSize.x, H = uSize.y * 0.86, D = uRes > 0.5 ? 4.2 : 6.5;',
         '  vec3 p = vec3((gx / k - rx) * W, f.y * uSize.y, 0.0);',
         '  float tx = dir.x > 0.0 ? (W - p.x) / max(dir.x, 1e-4) : p.x / max(-dir.x, 1e-4);',
@@ -1077,6 +1093,7 @@ function materialDoModelo(m, mesh) {
         '  if (uRes > 0.5 && aceso > 0.5 && r3 < 0.35) {', // cortina translúcida em parte dos apartamentos
         '    float c = step(fract(gx / k * 2.0 + r2), 0.55); col = mix(col, quente * (0.55 + 0.1 * sin(p.x * 40.0)), c * 0.8 * uVis * 0.3);',
         '  }',
+        '  if (uRes < 0.5 && uVis < 0.5) { float lx = min(p.x, W - p.x); col = mix(col, vec3(0.2, 0.235, 0.29), (1.0 - smoothstep(0.035, 0.075, lx)) * 0.85); }', // linha suave da divisa entre salas, em todos os andares
         '  if (p.y > H) col = vec3(0.03, 0.035, 0.045);', // entreforro / laje
         '  gl_FragColor = vec4(col, 1.0);',
         '}'
@@ -1123,7 +1140,7 @@ function montarModelo(gltf) {
   const Cb = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1), Ci = Cb.clone().invert();
   gltf.scene.updateMatrixWorld(true);
   const malhas3d = []; gltf.scene.traverse((o) => { if (o.isMesh) malhas3d.push(o); });
-  const feitos = new Map();
+  const feitos = new Map(), _mT = new THREE.Matrix4(), _mS = new THREE.Matrix4();
   let tris = 0;
   malhas3d.forEach((o) => {
     const nome = o.material.name || '';
@@ -1134,7 +1151,13 @@ function montarModelo(gltf) {
       const n = dados.length / 16, porZona = { base: [], torre: [], topo: [] }, M = new THREE.Matrix4();
       for (let i = 0; i < n; i++) {
         M.set(...dados.slice(i * 16, i * 16 + 16)); const W = Cb.clone().multiply(M).multiply(Ci).multiply(mw);
-        const y = W.elements[13]; porZona[y < 10.0 ? 'base' : y >= 83.3 ? 'topo' : 'torre'].push(W);
+        const y = W.elements[13];
+        if (y > 9.6 && y < 12.5) { // floreiras do Garden (3º pavimento): forração baixa, que deixa circular pela frente — não a massa densa do arquivo
+          if (i % 2) continue;
+          const px = W.elements[12], pz = W.elements[14];
+          W.premultiply(_mT.makeTranslation(-px, -y, -pz)).premultiply(_mS.makeScale(0.8, 0.42, 0.8)).premultiply(_mT.makeTranslation(px, y, pz));
+        }
+        porZona[y < 10.0 ? 'base' : y >= 83.3 ? 'topo' : 'torre'].push(W);
       }
       const mat = materialDoModelo(o.material, o);
       Object.keys(porZona).forEach((z) => {
@@ -1190,6 +1213,20 @@ function montarModelo(gltf) {
     const veu = new THREE.Mesh(new THREE.PlaneGeometry(28.9, 5.7), mat); veu.renderOrder = 1;
     veu.applyMatrix4(new THREE.Matrix4().copy(glb.base.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(-0.2, 6.95, 8.0)));
     glb.base.add(veu);
+  })();
+  (function ajustesDez() {
+    glb.raiz.updateMatrixWorld(true); const bx = new THREE.Box3();
+    // frente do Residence com a mesma transparência da costa: sai o plano de "interior" e o vidro mostra o apartamento
+    glb.torre.traverse((o) => { const u = o.isMesh && o.material.uniforms; if (u && u.uRes && u.uRes.value === 1) { bx.setFromObject(o); if (bx.min.z > 7) o.visible = false; } });
+    // lateral leste, Business: o gradil (veneziana) passa a cobrir a largura toda — também o trecho que estava em vidro e a alvenaria central
+    let grad = null; glb.torre.traverse((o) => { if (o.isMesh && /^METAL\.Grafite@torre$/.test(o.material.name || '')) grad = o; });
+    if (grad) {
+      bx.setFromObject(grad); const z0 = bx.max.z, z1 = 6.95, esc = (z1 - z0 + 0.9) / (bx.max.z - bx.min.z);
+      const S = new THREE.Matrix4().makeTranslation(0.04, 0, z0 - 0.9).multiply(new THREE.Matrix4().makeScale(1, 1, -esc)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -z0));
+      const c = new THREE.Mesh(grad.geometry, grad.material.clone()); c.material.side = THREE.DoubleSide;
+      c.matrixAutoUpdate = false; c.matrix.copy(grad.parent.matrixWorld).invert().multiply(S).multiply(grad.matrixWorld);
+      c.castShadow = true; grad.parent.add(c);
+    }
   })();
   (function logoCXModelo() { // logo da CX em metal escovado sobre o corten, à direita do hall (como nos renders)
     const img = new Image();
@@ -1252,7 +1289,7 @@ function texturaUnidade(u) {
   g.font = '500 44px "Maven Pro", system-ui, sans-serif';
   g.fillText(u.num, 128, 50);
   g.globalAlpha = 0.75;
-  g.font = '400 20px "IBM Plex Mono", ui-monospace, monospace';
+  g.font = '500 20px "Maven Pro", "Avenir Next", Arial, sans-serif';
   g.fillText(m2(u.area), 128, 88);
   if (u.ajuste) { g.globalAlpha = 1; g.strokeStyle = st.t; g.lineWidth = 4; g.setLineDash([10, 7]); g.strokeRect(8, 8, 240, 112); }
   return texDe(c);
@@ -1405,7 +1442,6 @@ canvas.addEventListener('pointerup', (ev) => {
     const o = alvoEm(ev);
     if (o && o.userData.u) selecionar(o.userData.u, { voar: true });
     else if (o && o.parent === grupoFachada && o.userData.andar) { definirModo('unidades', true); escolherAndar(o.userData.andar); }
-    else if (o && o.userData.especial === 'cobertura') abrirCobertura();
     else if (o && o.userData.especial === 'pool') abrirAreas('pool');
   }
   baixo = null;
@@ -1426,7 +1462,8 @@ function processarSobre() {
     dica.innerHTML = `<b>${a}º pavimento</b><span>${a >= 14 ? 'Residence' : 'Business'} · ${disp} disponíve${disp === 1 ? 'l' : 'is'} · clique para ver as unidades</span>`;
     mostrarDica(ev);
   } else if (o && o.userData.especial) {
-    dica.innerHTML = o.userData.especial === 'cobertura' ? '<b>Cobertura Duplex</b><span>28º e 29º pavimentos · 217,14 m²</span>' : '<b>Rooftop · 27º</b><span>IN Pool, IN Fit e IN Gourmet · ver</span>';
+    if (o.userData.especial === 'cobertura') { dica.hidden = true; return; }
+    dica.innerHTML = '<b>Rooftop · 27º</b><span>IN Pool, CX Wellness Club e IN Gourmet · ver</span>';
     mostrarDica(ev);
   } else dica.hidden = true;
 }
@@ -1438,6 +1475,7 @@ function mostrarDica(ev) {
 }
 
 /* Pinos HTML presos a pontos 3D */
+const _pd = new THREE.Vector3(), _pl = new THREE.Vector3();
 const pinosEl = $('#pinos');
 const PINOS = [];
 function pino(txt, pos, cls, onclick, icone = true) {
@@ -1449,13 +1487,15 @@ function pino(txt, pos, cls, onclick, icone = true) {
   const p = { b, v: new THREE.Vector3(...pos) };
   PINOS.push(p); return p;
 }
-const pinoTerreo = pino('Hall · IN Coffee', [0, 4.8, PZ1 + 3.4], '', () => abrirAreas('hall'));
-const pinoPool = pino('IN Pool · Rooftop', [-12, yR + 1.2, 8], '', () => abrirAreas('pool'));
-const pinoCob = pino('Cobertura Duplex', [9, yR + 8.4, -6], '', () => abrirCobertura());
+// os dois pinos ficam ao lado do prédio (com uma linha até o ponto), para não cobrir a fachada
+const pinoTerreo = pino('Hall · IN Coffee', [0, 3.2, PZ1 + 3.4], 'pino--lado', () => abrirAreas('hall'));
+const pinoPool = pino('IN Pool · Rooftop', [0, yR + 1.6, 0], 'pino--lado', () => abrirAreas('pool'));
+pinoTerreo.lado = 1; pinoPool.lado = -1; pinoTerreo.raio = 17; pinoPool.raio = 15;
+[pinoTerreo, pinoPool].forEach((p) => { p.fio = el('span', { class: 'pino__fio' }); p.b.appendChild(p.fio); });
 const pinoSel = pino('', [0, 0, 0], 'pino--andar pino--sel', null, false);
 pinoSel.b.hidden = true;
 const pinoRuaF = pino(RUA_FRENTE.toUpperCase(), [0, 0.2, 26.5], 'pino--rua', null, false);
-const pinoRuaC = pino(RUA_COSTA.toUpperCase(), [0, 0.2, -31.5], 'pino--rua', null, false);
+const pinoRuaC = pino(RUA_COSTA.toUpperCase(), [0, 0.2, Z_RUA_COSTA], 'pino--rua', null, false);
 /* ---------- Sol e vento ---------- */
 const clima = new THREE.Group(); cena.add(clima);
 const EPOCAS = { equinocio: 0, junho: 23.44, dezembro: -23.44 };
@@ -1573,8 +1613,16 @@ function atualizarPinos() {
     const atras = (p === pinoRuaC && camera.position.z > 0) || (p === pinoRuaF && camera.position.z < 0); // rua escondida pelo prédio
     const fora = atras || v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1;
     p.b.style.opacity = fora ? '0' : '';
-    p.b.style.left = ((v.x + 1) / 2) * w + 'px';
-    p.b.style.top = ((1 - v.y) / 2) * h + 'px';
+    let px = ((v.x + 1) / 2) * w; const py = ((1 - v.y) / 2) * h;
+    if (p.lado) { // afasta o rótulo para fora da silhueta do prédio e liga com um fio
+      _pd.copy(camera.position).sub(p.v).setY(0).normalize(); _pl.set(_pd.z, 0, -_pd.x).multiplyScalar(p.raio * p.lado).add(p.v).project(camera);
+      const bx = ((_pl.x + 1) / 2) * w, dir = Math.sign(bx - px) || p.lado, alvo = bx + dir * (p.b.offsetWidth / 2 + 14);
+      p.fio.style.width = Math.max(0, Math.abs(alvo - px) - p.b.offsetWidth / 2) + 'px';
+      p.b.classList.toggle('pino--dir', dir > 0);
+      px = alvo;
+    }
+    p.b.style.left = px + 'px';
+    p.b.style.top = py + 'px';
   });
 }
 
@@ -1646,16 +1694,15 @@ function montarRegua() {
   const ul = $('#regua-lista'); ul.innerHTML = '';
   const li = (html) => { const l = el('li'); l.innerHTML = html; ul.appendChild(l); return l; };
   const especial = (nome, fn) => { const l = el('li'); const b = el('button', { class: 'andar andar--especial', type: 'button' }); b.innerHTML = `<span class="andar__n">·</span><span class="andar__nome">${nome}</span>`; b.addEventListener('click', fn); l.appendChild(b); ul.appendChild(l); };
-  especial('Cobertura <small>28º–29º</small>', abrirCobertura);
   especial('Rooftop <small>27º</small>', () => { if (estado.vista === '3d') { limparFoco(); irCam('topo'); } abrirAreas('pool'); });
   li('<div class="regua__grupo"><b>Residence</b> · 14º ao 26º</div>');
   ANDARES.forEach((a) => {
-    if (a === 13) li('<div class="regua__grupo regua__grupo--bus"><b>Business</b> · 3º ao 13º</div>');
+    if (a === 13) li('<div class="regua__grupo regua__grupo--bus"><b>Business</b> · 3º ao 13º · Garden no 3º</div>');
     const l = el('li');
     const b = el('button', { class: 'andar', type: 'button', 'data-andar': a, 'aria-label': a + 'º pavimento' });
     const us = unidadesDoAndar(a);
     const finais = [1, 3, 5, 7, 9, 2, 4, 6, 8];
-    b.innerHTML = `<span class="andar__n">${pad(a)}</span><span class="andar__pontos">${finais.map((f) => { const u = us.find((x) => x.final === f); return u ? `<i class="ponto" data-num="${u.num}" style="background:${corDe(u).c}" title="${u.id} · ${corDe(u).nome}"></i>` : '<i class="ponto vazio"></i>'; }).join('')}</span>`;
+    b.innerHTML = `<span class="andar__n">${pad(a)}</span><span class="andar__pontos"${a === 3 ? ' title="Pavimento Garden"' : ''}>${finais.map((f) => { const u = us.find((x) => x.final === f); return u ? `<i class="ponto" data-num="${u.num}" style="background:${corDe(u).c}" title="${u.id} · ${corDe(u).nome}"></i>` : '<i class="ponto vazio"></i>'; }).join('')}</span>`;
     b.addEventListener('click', () => escolherAndar(a));
     l.appendChild(b); ul.appendChild(l);
   });
@@ -1739,7 +1786,7 @@ function escolherAndar(a) {
   pinoAndar.b.hidden = false;
   pinoAndar.b.textContent = pad(a) + 'º pavimento · ' + (a >= 14 ? 'Residence' : 'Business');
   pinoAndar.v.set(L / 2 + 3, yAndar(a) + 1.6, Z_FRENTE + 3);
-  [pinoTerreo, pinoPool, pinoCob].forEach((p) => (p.b.hidden = true));
+  [pinoTerreo, pinoPool].forEach((p) => (p.b.hidden = true));
   aplicarClima();
   focarAndar(a);
   aplicar();
@@ -1748,7 +1795,7 @@ function limparFoco() {
   if (estado.andarFoco == null) return;
   estado.andarFoco = null;
   pinoAndar.b.hidden = true;
-  [pinoTerreo, pinoPool, pinoCob].forEach((p) => (p.b.hidden = false));
+  [pinoTerreo, pinoPool].forEach((p) => (p.b.hidden = false));
   aplicarClima();
   aplicar();
 }
@@ -1771,7 +1818,14 @@ const ZONAS = {
     y: [[1.7, 23.7], [23.7, 40.3], [40.3, 58.3], [58.3, 76.3], [76.3, 93.5]]
   }
 };
+/* 3º pavimento (Garden): planta própria, com os jardins privativos. Zonas por final, em % da imagem. */
+const ZONA_GARDEN = {
+  img: 'pav-garden-recorte', ar: '1410 / 1680',
+  f: { 1: [13.8, 9.5, 46.5, 29.2], 3: [13.8, 29.2, 46.5, 44.3], 5: [13.8, 44.3, 46.5, 59.8], 7: [13.8, 59.8, 46.5, 75.9], 9: [13.8, 75.9, 46.5, 96.4],
+       2: [54.6, 9.5, 99.3, 29.2], 4: [54.6, 29.2, 99.3, 44.3], 6: [54.6, 44.3, 99.3, 59.8], 8: [54.6, 59.8, 99.3, 90.0] }
+};
 function zonaDe(u) {
+  if (u.andar === 3) { const r = ZONA_GARDEN.f[u.final]; return { left: r[0], top: r[1], width: r[2] - r[0], height: r[3] - r[1] }; }
   const z = ZONAS[u.tipo], col = coluna(u.final), impar = u.final % 2 === 1;
   const xs = col === 0 ? (impar ? z.x.i1 : z.x.p1) : (impar ? z.x.i : z.x.p);
   const ys = z.y[col];
@@ -1779,9 +1833,9 @@ function zonaDe(u) {
 }
 function plantaComZonas(andar, opts = {}) {
   const us = unidadesDoAndar(andar);
-  const tipo = us[0].tipo, z = ZONAS[tipo];
+  const tipo = us[0].tipo, z = andar === 3 ? ZONA_GARDEN : ZONAS[tipo];
   const box = el('div', { class: 'planta' + (opts.mini ? ' mini-planta' : ''), style: `--ar:${z.ar}` });
-  box.appendChild(el('img', { src: P + z.img + '.webp', alt: `Planta do pavimento tipo ${tipo === 'AP' ? 'residencial' : 'comercial'}`, loading: 'lazy' }));
+  box.appendChild(el('img', { src: P + z.img + '.webp', alt: andar === 3 ? 'Planta do 3º pavimento, Garden' : `Planta do pavimento tipo ${tipo === 'AP' ? 'residencial' : 'comercial'}`, loading: 'lazy' }));
   us.forEach((u) => {
     const r = zonaDe(u), st = corDe(u);
     const destaque = opts.destaque ? opts.destaque === u : estado.sel === u;
@@ -1831,14 +1885,14 @@ function montarPavimento() {
   ant.disabled = a <= 3; prox.disabled = a >= 26;
   ant.addEventListener('click', () => escolherAndar(a - 1));
   prox.addEventListener('click', () => escolherAndar(a + 1));
-  tit.append(prox, el('h2', {}, `${a}º pavimento<small>${a >= 14 ? 'Residence' : 'Business'} · 9 unidades</small>`), ant);
+  tit.append(prox, el('h2', {}, `${a}º pavimento<small>${a >= 14 ? 'Residence' : a === 3 ? 'Business · Garden' : 'Business'} · 9 unidades</small>`), ant);
   const res = el('div', { class: 'pav__resumo' });
   ORDEM.forEach((s) => { if (cont[s]) res.appendChild(el('span', { style: `--c:${STATUS[s].c}` }, `<i></i><b>${cont[s]}</b> ${STATUS[s].nome.toLowerCase()}`)); });
   cab.append(tit, res);
   const corpo = el('div', { class: 'pav__corpo' });
   corpo.append(el('span', { class: 'pav__lado pav__lado--esq' }, 'FRENTE · NORTE · ' + RUA_FRENTE.toUpperCase()), plantaComZonas(a), el('span', { class: 'pav__lado' }, 'COSTA · SUL · ' + RUA_COSTA.toUpperCase()));
   box.append(cab, el('p', { class: 'pav__eixo' }, '↑ LESTE · NASCENTE · LADO DO RIO &nbsp; <span>↘ VENTO PREDOMINANTE DE NORDESTE (FRENTE E LESTE)</span>'), corpo, el('p', { class: 'pav__eixo' }, '↓ OESTE · POENTE'));
-  const nota = a === 3 ? 'Planta ilustrativa do pavimento tipo comercial. O 3º pavimento tem metragens próprias, indicadas em cada sala.'
+  const nota = a === 3 ? 'Pavimento Garden: o primeiro pavimento comercial, com jardins privativos nas salas. Metragens próprias, indicadas em cada sala. Clique em uma sala para abrir a ficha.'
     : a === 14 ? 'Planta ilustrativa do pavimento tipo residencial. No 14º, o final 09 tem 45,77 m².'
     : 'Planta humanizada do pavimento tipo, do book de vendas. Clique em uma unidade para abrir a ficha.';
   box.appendChild(el('p', { class: 'pav__nota' }, nota));
@@ -1855,7 +1909,7 @@ function itensFotos(u) {
     ...layoutsDe(u).map((l) => ({ s: F + l.foto + '.webp', t: F + l.foto + '-t.webp', c: l.nome + ' · layout sugerido' })),
     ...FOTOS_SL.map((k) => ({ s: F + k + '.webp', t: F + k + '-t.webp', c: NOME_FOTO[k] + ' · imagem ilustrativa' }))
   ];
-  return FOTOS_AP[u.final].map((k) => ({ s: F + k + '.webp', t: F + k + '-t.webp', c: NOME_FOTO[k] + ' · ' + (k.startsWith('apto-06-08') ? 'finais 06 e 08' : 'final ' + k.slice(5, 7)) }));
+  return FOTOS_AP[u.final].map((k) => ({ s: F + k + '.webp', t: F + k + '-t.webp', c: NOME_FOTO[k] + ' · ' + (k.startsWith('apto-06-08') ? 'finais 06 e 08' : k.startsWith('apto-05') ? 'finais 03, 05 e 07' : 'final ' + k.slice(5, 7)) }));
 }
 const itemPlanta = (s, c) => ({ s: P + s + '.webp', t: P + s + '-t.webp', c, planta: true });
 function itensPlantas(u) {
@@ -1980,9 +2034,9 @@ function montarFicha(u) {
       const p = plantaComZonas(u.andar, { destaque: u, mini: true });
       p.style.maxWidth = '100%';
       corpo.appendChild(p);
-      if (u.tipo === 'SL') corpo.appendChild(el('p', { class: 'legenda-foto' }, 'Planta do pavimento tipo comercial, do book de vendas. Veja os layouts sugeridos na aba Layouts.'));
+      if (u.tipo === 'SL') corpo.appendChild(el('p', { class: 'legenda-foto' }, u.andar === 3 ? 'Planta do pavimento Garden, com os jardins privativos.' : 'Planta do pavimento tipo comercial, do book de vendas. Veja os layouts sugeridos na aba Layouts.'));
     } else if (abaAtual === 'integracao') {
-      corpo.appendChild(el('p', { class: 'legenda-foto' }, 'Os finais 01, 02, 03 e 04 foram desenhados para se unir: dois a dois (76,25 m² e 84,52 m²) ou os quatro juntos, com 169,39 m² e quatro suítes.'));
+      corpo.appendChild(el('p', { class: 'legenda-foto' }, 'Os finais 01, 02, 03 e 04 foram desenhados para se unir: dois a dois (76,21 m² e 84,43 m²) ou os quatro juntos, com 160,64 m² de área privativa (169,39 m² de área útil) e até quatro suítes.'));
       corpo.appendChild(el('p', { class: 'sub' }, 'Plantas'));
       galeria(integ.pl, corpo);
       corpo.appendChild(el('p', { class: 'sub' }, 'Perspectivas'));
@@ -2545,6 +2599,27 @@ async function enviarPlanilha(arquivo) {
 /* --- painel da planilha --- */
 const painel = $('#painel');
 let painelMsg = null;
+/* Cores de status: quem apresenta pode trocar aqui (fica salvo neste aparelho). Para valer para todos, use "cores" no config.js. */
+function blocoCores() {
+  const box = el('div', { class: 'cores-ed' });
+  box.appendChild(el('span', { class: 'eyebrow' }, 'Cores das unidades'));
+  const linha = el('div', { class: 'cores-ed__linha' });
+  const atual = {};
+  ORDEM.forEach((s) => {
+    atual[s] = STATUS[s].c;
+    const lab = el('label', {}, `<input type="color" value="${STATUS[s].c}" aria-label="Cor de ${STATUS[s].nome}"><span>${STATUS[s].nome}</span>`);
+    lab.querySelector('input').addEventListener('input', (e) => { atual[s] = e.target.value; });
+    linha.appendChild(lab);
+  });
+  const ac = el('div', { class: 'painel__acoes' });
+  const ok = el('button', { class: 'btn btn--sol', type: 'button' }, 'Aplicar cores');
+  ok.addEventListener('click', () => { lsSet('skyline-cores', JSON.stringify(atual)); location.reload(); });
+  const pad0 = el('button', { class: 'btn', type: 'button' }, 'Voltar ao padrão');
+  pad0.addEventListener('click', () => { try { localStorage.removeItem('skyline-cores'); } catch (e) {} location.reload(); });
+  ac.append(ok, pad0);
+  box.append(linha, ac, el('p', {}, 'A troca vale neste aparelho. Para mudar para todo mundo, edite "cores" no arquivo config.js.'));
+  return box;
+}
 function montarPainelSheets() {
   painel.appendChild(el('div', {}, '<span class="eyebrow">Disponibilidade</span>'));
   painel.appendChild(el('h3', {}, 'Planilha online'));
@@ -2572,6 +2647,7 @@ function montarPainelSheets() {
     painel.appendChild(ul);
   }
   painel.appendChild(el('p', {}, 'Vendas e outras mudanças de status são feitas direto na planilha. O nome do cliente digitado na reserva fica só na planilha, na coluna Observação.'));
+  painel.appendChild(blocoCores());
   const fechar = el('button', { class: 'btn', type: 'button' }, 'Fechar');
   fechar.addEventListener('click', () => { painel.hidden = true; });
   painel.appendChild(fechar);
@@ -2615,6 +2691,7 @@ function montarPainel() {
     painel.appendChild(ul);
   }
   if (Arm.modo === 'local') painel.appendChild(el('p', {}, 'Aberto direto do arquivo, as reservas ficam guardadas neste navegador. No link publicado, valem para todos que abrem o material.'));
+  painel.appendChild(blocoCores());
   const fechar = el('button', { class: 'btn', type: 'button' }, 'Fechar');
   fechar.addEventListener('click', () => { painel.hidden = true; painelMsg = null; });
   painel.appendChild(fechar);
@@ -2664,7 +2741,7 @@ function iniciar() {
   }
 }
 const fontes = document.fonts && document.fonts.load
-  ? Promise.race([Promise.all([document.fonts.load('500 44px "Maven Pro"'), document.fonts.load('400 20px "IBM Plex Mono"')]), new Promise((r) => setTimeout(r, 2500))])
+  ? Promise.race([Promise.all([document.fonts.load('500 44px "Maven Pro"'), document.fonts.load('500 20px "Maven Pro"')]), new Promise((r) => setTimeout(r, 2500))])
   : Promise.resolve();
 fontes.catch(() => {}).then(iniciar);
 })();
