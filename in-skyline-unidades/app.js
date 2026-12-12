@@ -1375,7 +1375,7 @@ function carregarModelo() {
   const aviso = el('div', { class: 'pino pino--carga', style: 'left:50%;top:auto;bottom:calc(var(--base-alt, 72px) + 26px);transform:translateX(-50%);position:absolute;z-index:30' }, 'Carregando o prédio em 3D…');
   $('.app').appendChild(aviso);
   const falhou = (e) => { console.warn('Modelo 3D não carregou; usando o prédio simplificado.', e); glb.estado = 'falhou'; aviso.remove(); const un = estado.modo === 'unidades'; grupoFachada.visible = grupoDeco.visible = !un; aplicarModelo(); atualizar3D(); };
-  const s = document.createElement('script'); s.src = 'assets/3d/predio-glb.js';
+  const s = document.createElement('script'); s.src = 'assets/3d/predio-glb.js' + (window.SKYLINE_V ? '?v=' + window.SKYLINE_V : '');
   s.onerror = falhou;
   s.onload = () => {
     try {
@@ -1463,7 +1463,7 @@ function limparMaquete() {
 }
 function montarMaquete(andar) {
   if (!maquete.dados) {
-    if (!maquete.pedindo) { maquete.pedindo = true; const s = document.createElement('script'); s.src = 'assets/3d/plantas-3d.js'; s.onload = () => { maquete.dados = window.SKYLINE_MAQUETE; window.SKYLINE_MAQUETE = null; if (estado.andarFoco != null) atualizar3D(); }; s.onerror = () => { maquete.pedindo = false; }; document.head.appendChild(s); }
+    if (!maquete.pedindo) { maquete.pedindo = true; const s = document.createElement('script'); s.src = 'assets/3d/plantas-3d.js' + (window.SKYLINE_V ? '?v=' + window.SKYLINE_V : ''); s.onload = () => { maquete.dados = window.SKYLINE_MAQUETE; window.SKYLINE_MAQUETE = null; if (estado.andarFoco != null) atualizar3D(); }; s.onerror = () => { maquete.pedindo = false; }; document.head.appendChild(s); }
     return false;
   }
   if (maquete.andar === andar) { maquete.grupo.visible = true; return true; }
@@ -1788,7 +1788,7 @@ function montarEntorno(d) {
   const b = document.querySelector('[data-cam="local"]'); if (b) b.hidden = false;
 }
 (function carregarEntorno() {
-  const s = document.createElement('script'); s.src = 'assets/3d/entorno-volumes.js';
+  const s = document.createElement('script'); s.src = 'assets/3d/entorno-volumes.js' + (window.SKYLINE_V ? '?v=' + window.SKYLINE_V : '');
   s.onload = () => { const d = window.SKYLINE_ENTORNO; if (d) { window.SKYLINE_ENTORNO = null; montarEntorno(d); } };
   document.head.appendChild(s);
 })();
@@ -2923,7 +2923,7 @@ async function gerarPlanilha(buf, statusPorNum) {
 }
 const paraB64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 const deB64 = (s) => { const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; };
-function carregarScript(src) { return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => erro(new Error('Não encontrei ' + src)); document.head.appendChild(s); }); }
+function carregarScript(src) { return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src + (window.SKYLINE_V ? '?v=' + window.SKYLINE_V : ''); s.onload = ok; s.onerror = () => erro(new Error('Não encontrei ' + src)); document.head.appendChild(s); }); }
 const PARTE = 180000;
 async function obterPlanilha() {
   if (Arm.modo === 'db' && Arm.planilhaMeta && Arm.planilhaMeta.partes) {
