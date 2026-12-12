@@ -11,6 +11,10 @@ window.SKYLINE_CONFIG = {
   planilhaLink: '',
   // De quanto em quanto tempo o mapa relê a planilha (segundos, mínimo 20).
   intervaloSegundos: 60,
+  // Trava de edição: com este campo preenchido, quem abre o mapa só consulta. Alterar status, reservar e trocar
+  // a planilha pede o código de editor (painel Planilha → Edição). Aqui fica só a assinatura do código, não o código.
+  // Vazio = edição liberada para todos, como era antes.
+  editor: 'jqb1yckkde',
   // Cores das unidades por status (valem para todos que abrem o mapa). Use códigos HEX.
   // Apague as barras "//" da linha que quiser trocar. No painel "Planilha" também dá para testar cores só no seu aparelho.
   cores: {

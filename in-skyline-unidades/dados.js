@@ -641,7 +641,7 @@ window.SKYLINE_DADOS = {
    "final": 2,
    "lado": "costa",
    "area": 48.55,
-   "status": "reservado"
+   "status": "disponivel"
   },
   {
    "id": "AP 1904",
@@ -1001,7 +1001,7 @@ window.SKYLINE_DADOS = {
    "final": 2,
    "lado": "costa",
    "area": 48.55,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "AP 1504",
@@ -1091,7 +1091,7 @@ window.SKYLINE_DADOS = {
    "final": 2,
    "lado": "costa",
    "area": 48.55,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "AP 1404",
@@ -1111,7 +1111,7 @@ window.SKYLINE_DADOS = {
    "final": 6,
    "lado": "costa",
    "area": 32.27,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "AP 1408",
@@ -1121,7 +1121,7 @@ window.SKYLINE_DADOS = {
    "final": 8,
    "lado": "costa",
    "area": 33.49,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "AP 1401",
@@ -1541,7 +1541,7 @@ window.SKYLINE_DADOS = {
    "final": 2,
    "lado": "costa",
    "area": 48.55,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "SL 904",
@@ -1721,7 +1721,7 @@ window.SKYLINE_DADOS = {
    "final": 2,
    "lado": "costa",
    "area": 48.55,
-   "status": "disponivel"
+   "status": "reservado"
   },
   {
    "id": "SL 704",

@@ -1053,12 +1053,12 @@ function materialDoModelo(m, mesh) {
       uniforms: {
         uCells: { value: new THREE.Vector2(cols, lins) }, uSize: { value: new THREE.Vector2(larg / cols, d.y / lins) },
         uU: { value: horiz === 'x' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(1, 0, 0) }, uN: { value: horiz === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) },
-        uRes: { value: res ? 1 : 0 }, uSeed: { value: rnd() * 50 }, uLit: { value: hall ? 1 : bw.min.y > 80 ? 0 : res ? 0.45 : 0.15 }, // fração de unidades com luz acesa (sorteadas)
+        uAl: { value: !res && !hall && horiz !== 'x' ? 1 : 0 }, uXB: { value: XB.slice() }, uRes: { value: res ? 1 : 0 }, uSeed: { value: rnd() * 50 }, uLit: { value: hall ? 1 : bw.min.y > 80 ? 0 : res ? 0.45 : 0.15 }, // fração de unidades com luz acesa (sorteadas)
         uVis: { value: hall ? 1 : 0.08 } // acesas aparecem só ~18% pelo vidro: mesma cor das outras janelas, com um toque de profundidade // fração de apartamentos/salas com luz acesa (sorteados); o resto fica no vidro escuro
       },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: [
-        'uniform vec2 uCells; uniform vec2 uSize; uniform vec3 uU; uniform vec3 uN; uniform float uRes; uniform float uSeed; uniform float uLit; uniform float uVis; varying vec2 vUv; varying vec3 vW;',
+        'uniform vec2 uCells; uniform vec2 uSize; uniform vec3 uU; uniform vec3 uN; uniform float uRes; uniform float uSeed; uniform float uLit; uniform float uVis; uniform float uAl; uniform float uXB[6]; varying vec2 vUv; varying vec3 vW;',
         'float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }',
         'void main(){',
         '  vec2 g = vUv * uCells; vec2 id = floor(g); vec2 f = fract(g);',
@@ -1068,6 +1068,7 @@ function materialDoModelo(m, mesh) {
         '  float gx = uRes > 0.5 ? g.x + floor(hh(vec2(id.y, 1.0)) * k) : g.x; float rx = floor(gx / k);',
         '  float W = k * uSize.x, H = uSize.y * 0.86, D = uRes > 0.5 ? 4.2 : 6.5;',
         '  vec3 p = vec3((gx / k - rx) * W, f.y * uSize.y, 0.0);',
+        '  if (uAl > 0.5) { float a = uXB[0], b = uXB[1]; rx = 0.0; for (int i = 1; i < 5; i++) { if (vW.x >= uXB[i]) { a = uXB[i]; b = uXB[i + 1]; rx = float(i); } } W = b - a; p.x = clamp(vW.x - a, 0.0, W); }', // salas: as divisórias caem nas divisas reais das unidades, alinhadas em todos os andares
         '  float tx = dir.x > 0.0 ? (W - p.x) / max(dir.x, 1e-4) : p.x / max(-dir.x, 1e-4);',
         '  float ty = dir.y > 0.0 ? (H - p.y) / max(dir.y, 1e-4) : p.y / max(-dir.y, 1e-4);',
         '  float tz = D / dir.z; float t = min(tx, min(ty, tz)); vec3 q = p + dir * t;',
@@ -1101,7 +1102,7 @@ function materialDoModelo(m, mesh) {
   }
   if (/GLASS|VIDRO/i.test(nome)) {
     const leve = /Railing|Rooftop/i.test(nome), topo = !leve && /@topo$/.test(nome), hall = !topo && /Lobby/i.test(nome);
-    const mv = new THREE.MeshStandardMaterial({ name: nome, color: C(leve ? '#cfe0ea' : topo ? '#4a5c6e' : hall ? '#6c7c86' : '#7f9db5'), transparent: true, opacity: leve ? 0.28 : 0.4, roughness: leve ? 0.04 : 0.05, metalness: 1, envMapIntensity: leve ? 1.6 : topo ? 1.4 : 2.2, depthWrite: false, side: THREE.DoubleSide, flatShading: true }); // normais planas: as do arquivo vêm irregulares e sujam o reflexo
+    const mv = new THREE.MeshStandardMaterial({ name: nome, color: C(leve ? '#cfe0ea' : topo ? '#4a5c6e' : hall ? '#6c7c86' : '#7f9db5'), transparent: true, opacity: leve ? 0.28 : 0.4, roughness: leve ? 0.04 : 0.05, metalness: 1, envMapIntensity: leve ? 1.6 : topo ? 1.4 : hall ? 2.2 : 0.32, depthWrite: false, side: THREE.DoubleSide, flatShading: true }); // normais planas: as do arquivo vêm irregulares e sujam o reflexo
     if (!leve) {
       // vidro de verdade: de frente deixa ver o interior, de lado espelha o céu (Fresnel)
       const a0 = topo ? '0.74' : '0.2'; // cobertura duplex: vidro escuro; demais como sempre estiveram // cobertura duplex: vidro escuro, quase sem ver o interior
@@ -1219,6 +1220,24 @@ function montarModelo(gltf) {
     glb.torre.traverse((o) => { const u = o.isMesh && o.material.uniforms; if (u && u.uRes && u.uRes.value === 1) { bx.setFromObject(o); if (bx.min.z > 7) o.visible = false; } });
     // lateral leste, Business: o gradil (veneziana) passa a cobrir a largura toda — também o trecho que estava em vidro e a alvenaria central
     let grad = null; glb.torre.traverse((o) => { if (o.isMesh && /^METAL\.Grafite@torre$/.test(o.material.name || '')) grad = o; });
+    // parede que não existe (reunião de 10/12): a aleta vertical de alvenaria no meio da fachada de venezianas, nos andares Business
+    glb.torre.traverse((o) => {
+      if (!o.isMesh || !/^TILE\.Grey@torre$/.test(o.material.name || '') || !o.geometry.index) return;
+      const p = o.geometry.attributes.position, ix = o.geometry.index, v = new THREE.Vector3(), k = p.normalized ? 1 / 32767 : 1; let n = 0;
+      const dentro = (i) => { v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); return v.x > 10.78 && v.x < 12.16 && v.z > 1.24 && v.z < 1.6 && v.y > 10 && v.y < 43.8; };
+      const niveis = new Set(), yDe = (i) => { v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); return v.y; };
+      for (let t = 0; t < ix.count; t += 3) {
+        const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2);
+        if (dentro(a) && dentro(b) && dentro(c)) { const ys = [yDe(a), yDe(b), yDe(c)], top = Math.max(...ys); if (top - Math.min(...ys) > 0.5 && top - Math.min(...ys) < 1) niveis.add(top.toFixed(2)); ix.setX(t + 1, a); ix.setX(t + 2, a); n++; }
+      }
+      if (n) {
+        ix.needsUpdate = true; glb.aletaRemovida = n;
+        niveis.forEach((ys) => { // a faixa da laje continua inteira onde a aleta a interrompia
+          const y = +ys, c = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 0.3), o.material);
+          c.matrixAutoUpdate = false; c.matrix.copy(o.parent.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(11.47, y - 0.375, 1.42)); c.castShadow = true; o.parent.add(c);
+        });
+      }
+    });
     if (grad) {
       bx.setFromObject(grad); const z0 = bx.max.z, z1 = 6.95, esc = (z1 - z0 + 0.9) / (bx.max.z - bx.min.z);
       const S = new THREE.Matrix4().makeTranslation(0.04, 0, z0 - 0.9).multiply(new THREE.Matrix4().makeScale(1, 1, -esc)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -z0));
@@ -1226,6 +1245,108 @@ function montarModelo(gltf) {
       c.matrixAutoUpdate = false; c.matrix.copy(grad.parent.matrixWorld).invert().multiply(S).multiply(grad.matrixWorld);
       c.castShadow = true; grad.parent.add(c);
     }
+  })();
+  (function ajustesVideos() { // gravações de 12/12
+    glb.raiz.updateMatrixWorld(true);
+    const v = new THREE.Vector3(), inv = new THREE.Matrix4(), bx = new THREE.Box3();
+    const kDe = (p) => p.normalized ? 1 / ({ Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 }[p.array.constructor.name] || 1) : 1;
+    const solta = (o) => { // posições compactadas (inteiros normalizados) viram números comuns, para poderem sair da caixa original
+      const p = o.geometry.attributes.position; if (!p.normalized) return p;
+      const a = new Float32Array(p.count * 3), t = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { t.fromBufferAttribute(p, i).multiplyScalar(kDe(p)); a[i * 3] = t.x; a[i * 3 + 1] = t.y; a[i * 3 + 2] = t.z; }
+      o.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); return o.geometry.attributes.position;
+    };
+    const cadaVert = (o, fn) => { // fn recebe o vértice em coordenadas do mundo e devolve true se o moveu
+      let p = o.geometry.attributes.position, k = kDe(p), n = 0; inv.copy(o.matrixWorld).invert();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); if (!fn(v)) continue;
+        if (p.normalized) { p = solta(o); k = 1; } v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); n++;
+      }
+      if (n) { p.needsUpdate = true; o.geometry.boundingSphere = null; o.geometry.boundingBox = null; o.frustumCulled = false; } return n;
+    };
+    const malhas = (zona, re, fn) => zona.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position && (!re || re.test(o.material.name || ''))) fn(o); });
+    const conta = glb.ajustes = {};
+    // 1. lateral do rio, Residence: o conjunto de janelas fica centrado na parede que divide as unidades (3 folhas para cada lado); as venezianas dos lados compensam
+    const fz = (z) => z <= -3.88 ? z : z < -2.73 ? -3.88 + (z + 3.88) * (1.48 / 1.15) : z <= 2.92 ? z + 0.33 : z < 4.42 ? 3.25 + (z - 2.92) * (1.17 / 1.5) : z;
+    conta.janelas = 0;
+    malhas(glb.torre, /^(GLASS\.Skin|METAL\.Esquadrias|METAl\.Grfite|#MULLIONS|#GLASS)@torre$/, (o) => { conta.janelas += cadaVert(o, (w) => { if (w.x > -11.9 || w.y < 43.6 || Math.abs(w.z) > 4.45) return false; const z = fz(w.z); if (Math.abs(z - w.z) < 1e-4) return false; w.z = z; return true; }); });
+    // 2. costa, Business: a ponta das faixas brancas ganha o mesmo corte em diagonal da frente
+    conta.chanfro = 0;
+    malhas(glb.torre, null, (o) => { if (o.material.isShaderMaterial) return; conta.chanfro += cadaVert(o, (w) => { if (w.y < 12 || w.y > 44.6 || Math.abs(w.x - 1.92) > 0.03 || Math.abs(w.z + 9.55) > 0.03) return false; w.x = 0.12; return true; }); });
+    // 3. rooftop: a bancada sai da parede (cabe uma pessoa atrás) e as banquetas acompanham
+    const DX = -0.9; conta.bancada = 0;
+    malhas(glb.topo, /^(R3\.Pedra\.Clara|R3\.Led\.Quente|PEDRA Hijau|R3\.Metal\.Verde)@topo$/, (o) => {
+      const nm = o.material.name;
+      conta.bancada += cadaVert(o, (w) => {
+        if (w.z < 4.6 || w.z > 7.6 || w.y < 84.3 || w.y > 85.6) return false;
+        const ok = /Hijau/.test(nm) ? w.x < -3.3 && w.x > -3.45 : /Verde/.test(nm) ? w.x > -4.1 && w.x < -3.55 && w.z > 5 && w.z < 7.2 : w.x > -3.45;
+        if (!ok) return false; w.x += DX; return true;
+      });
+    });
+    // 4. empena: uma cor só — o trecho de cima (ático) deixa o bege e fica igual ao resto da parede
+    malhas(glb.topo, /^PLASTER\.Beige@topo$/, (o) => {
+      const g = o.geometry, ix = g.index, p = g.attributes.position, k = kDe(p); if (!ix) return;
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), H = [], V = [];
+      for (let t = 0; t < ix.count; t += 3) {
+        const i0 = ix.getX(t), i1 = ix.getX(t + 1), i2 = ix.getX(t + 2);
+        a.fromBufferAttribute(p, i0).multiplyScalar(k).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(p, i1).multiplyScalar(k).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(p, i2).multiplyScalar(k).applyMatrix4(o.matrixWorld);
+        const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        const cx = (a.x + b.x + c.x) / 3, cz = (a.z + b.z + c.z) / 3; (Math.abs(n.y) < 0.3 && (cx > 10.5 || Math.abs(cz) > 7.55) ? V : H).push(i0, i1, i2);
+      }
+      g.setIndex(H.concat(V)); g.clearGroups(); g.addGroup(0, H.length, 0); g.addGroup(H.length, V.length, 1);
+      let ref = null; malhas(glb.torre, /^TILE\.Beige@torre$/, (q) => { ref = q.material; }); const par = ref ? ref.clone() : o.material.clone(); if (!ref) { par.map = null; par.color = C('#e4e1da'); } par.side = o.material.side; o.material = [o.material, par]; conta.empena = V.length / 3;
+    });
+    malhas(glb.topo, /^branco1@topo$/, (o) => { o.material = o.material.clone(); o.material.color = C('#ffffff'); if (o.material.emissive) { o.material.emissive = C('#ffffff'); o.material.emissiveIntensity = 0.55; } o.material.roughness = 0.4; }); // símbolo IN: branco aceso, como na imagem da fachada
+    // 4b. janelinhas da lateral (ao lado de cada sacada, no pano escuro), como na imagem da fachada
+    (function () {
+      const ys = new Set();
+      malhas(glb.torre, /^SEM@torre$/, (o) => { const p = o.geometry.attributes.position, k = kDe(p); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); if (v.x > 10.8 && v.x < 12 && v.z > 0.9 && v.z < 4.9 && v.y > 44) ys.add(v.y.toFixed(2)); } });
+      const quadro = new THREE.MeshStandardMaterial({ color: C('#c4c8cc'), roughness: 0.5, metalness: 0.6 }), vid = new THREE.MeshStandardMaterial({ color: C('#31465a'), roughness: 0.08, metalness: 1, envMapIntensity: 1.2 });
+      const gi = new THREE.Matrix4().copy(glb.torre.matrixWorld).invert(), gq = new THREE.BoxGeometry(0.05, 0.62, 0.5), gv = new THREE.BoxGeometry(0.03, 0.52, 0.4);
+      ys.forEach((s) => { const y = +s + 1.42; [[gq, quadro, 10.83], [gv, vid, 10.855]].forEach(([g, m, x]) => { const c = new THREE.Mesh(g, m); c.matrixAutoUpdate = false; c.matrix.copy(gi).multiply(new THREE.Matrix4().makeTranslation(x, y, 0.4)); glb.torre.add(c); }); });
+      conta.janelinhas = ys.size;
+    })();
+    // 5 e 6. Business, frente e costa: um só plano de "interior" por fachada, com as divisórias retas nas divisas das salas em todos os andares e sem salas acesas
+    (function () {
+      let ref = null; const velhos = [];
+      malhas(glb.torre, null, (o) => { const u = o.material.uniforms; if (!u || !u.uRes || u.uRes.value !== 0) return; bx.setFromObject(o); if (bx.min.z > 8.5 && bx.max.y < 44.5) { velhos.push(o); if (u.uAl.value === 1) ref = o; } });
+      if (!ref) return;
+      const gi = new THREE.Matrix4().copy(glb.torre.matrixWorld).invert(), y0 = 10.08, y1 = 10.08 + 11 * PE;
+      const plano = (x0, x1, z, xb) => {
+        const m = ref.material.clone(), larg = x1 - x0, cols = Math.round(larg / 1.15);
+        m.uniforms.uCells.value = new THREE.Vector2(cols, 11); m.uniforms.uSize.value = new THREE.Vector2(larg / cols, PE); m.uniforms.uXB.value = xb; m.uniforms.uLit.value = 0; m.uniforms.uAl.value = 1;
+        const c = new THREE.Mesh(new THREE.PlaneGeometry(larg, y1 - y0), m); c.matrixAutoUpdate = false; c.matrix.copy(gi).multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, z)); c.frustumCulled = false; glb.torre.add(c);
+      };
+      velhos.forEach((o) => { o.visible = false; });
+      plano(-10.75, 10.55, 8.9, XB.slice());
+      plano(-10.78, 6.39, -8.985, [-10.8, -6.6, -2.45, 2.02, 6.4, 99]);
+      conta.planos = velhos.length;
+    })();
+    // 7. térreo: saem os cubinhos verdes soltos nos canteiros; no lugar, a mesma planta que o arquivo já traz nos vasos
+    (function () {
+      const pts = [];
+      malhas(glb.base, /^EMISSIVE\.Plants@base$/, (o) => {
+        const p = o.geometry.attributes.position, k = kDe(p), vis = {};
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); let q = Object.keys(vis).find((kq) => { const c = vis[kq]; return Math.hypot(c[0] / c[3] - v.x, c[1] / c[3] - v.z) < 0.3; }); if (!q) q = 'c' + Object.keys(vis).length; const c = vis[q] = vis[q] || [0, 0, 1e9, 0]; c[0] += v.x; c[1] += v.z; c[2] = Math.min(c[2], v.y); c[3]++; }
+        Object.values(vis).forEach((c) => pts.push([c[0] / c[3], c[2], c[1] / c[3]])); o.visible = false;
+      });
+      conta.cubos = pts.length; if (!pts.length) return;
+      const gram = []; malhas(glb.base, /^GRASSA@base$/, (o) => { const p = o.geometry.attributes.position, k = kDe(p); for (let i = 0; i < p.count; i++) gram.push(new THREE.Vector3().fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld)); });
+      for (let i = pts.length - 1; i >= 0; i--) { // cada planta assenta no canteiro mais próximo (os cubos estavam soltos no ar); sem canteiro por perto, não entra
+        let y = -9, d = 1.3; gram.forEach((q) => { const e = Math.hypot(q.x - pts[i][0], q.z - pts[i][2]); if (e < d && q.y <= pts[i][1] + 0.12) { d = e; y = q.y; } });
+        if (y < -1) pts.splice(i, 1); else pts[i][1] = Math.max(0, y) + 0.04;
+      }
+      conta.plantas = pts.length; if (!pts.length) return;
+      const insts = []; glb.base.traverse((o) => { if (o.isInstancedMesh && /Philodendron/.test(o.material.name || '')) insts.push(o); });
+      if (!insts.length) return;
+      const M0 = new THREE.Matrix4(); insts[0].getMatrixAt(0, M0);
+      const cx = new THREE.Box3(), tmp = new THREE.Box3(); insts.forEach((o) => { o.geometry.computeBoundingBox(); const k = kDe(o.geometry.attributes.position); tmp.copy(o.geometry.boundingBox); tmp.min.multiplyScalar(k); tmp.max.multiplyScalar(k); tmp.applyMatrix4(M0).applyMatrix4(o.parent.matrixWorld); cx.union(tmp); });
+      const anc = new THREE.Vector3((cx.min.x + cx.max.x) / 2, cx.min.y, (cx.min.z + cx.max.z) / 2); conta.planta = [cx.max.y - cx.min.y, cx.max.x - cx.min.x];
+      insts.forEach((o) => {
+        const im = new THREE.InstancedMesh(o.geometry, o.material, pts.length);
+        pts.forEach(([x, y, z], i) => { const e = 0.55 + 0.25 * ((i * 37) % 10) / 10, W = new THREE.Matrix4().makeTranslation(x, y - 0.04, z).multiply(new THREE.Matrix4().makeRotationY(i * 2.4)).multiply(new THREE.Matrix4().makeScale(e, e, e)).multiply(new THREE.Matrix4().makeTranslation(-anc.x, -anc.y, -anc.z)).multiply(o.parent.matrixWorld).multiply(M0).premultiply(new THREE.Matrix4().copy(o.parent.matrixWorld).invert()); im.setMatrixAt(i, W); });
+        im.frustumCulled = false; im.castShadow = true; o.parent.add(im);
+      });
+    })();
   })();
   (function logoCXModelo() { // logo da CX em metal escovado sobre o corten, à direita do hall (como nos renders)
     const img = new Image();
@@ -1372,7 +1493,14 @@ function montarMaquete(andar) {
     const zz = zonaDe(u), xa = M.x(zz.top), xb = M.x(zz.top + zz.height), za = M.z(zz.left), zb = M.z(zz.left + zz.width);
     const veu = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(xb - xa) - 0.12, Math.abs(zb - za) - 0.12), new THREE.MeshBasicMaterial({ color: corLinear(corDe(u).c), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     veu.rotation.x = -Math.PI / 2; veu.position.set((xa + xb) / 2, y0 + 0.04, (za + zb) / 2); veu.userData.u = u; veu.renderOrder = 2;
-    const rot = maqueteRotulo(u); rot.position.set((xa + xb) / 2, y0 + ALT + 0.75, (za + zb) / 2);
+    let rx = (xa + xb) / 2, rz = (za + zb) / 2;
+    if (zz.poli) { // Garden: o véu segue o contorno da unidade com o terraço, até a jardineira
+      const pts = zz.poli.map((q) => new THREE.Vector2(M.x(q[1]), M.z(q[0]))), f = THREE.ShapeUtils.triangulateShape(pts, []), g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([].concat(...pts.map((q) => [q.x, 0, q.y])), 3)); g.setIndex([].concat(...f));
+      veu.geometry.dispose(); veu.geometry = g; veu.rotation.x = 0; veu.position.set(0, y0 + 0.04, 0);
+      const r0 = ZONA_GARDEN.f[u.final]; rx = (M.x(r0[1]) + M.x(r0[3])) / 2; rz = (M.z(r0[0]) + M.z(r0[2])) / 2;
+    }
+    const rot = maqueteRotulo(u); rot.position.set(rx, y0 + ALT + 0.75, rz);
     u.veu = veu; u.rot3d = rot; maquete.alvos.push(veu); maquete.grupo.add(veu, rot);
   });
   maquete.andar = andar; maquete.grupo.visible = true; return true;
@@ -1406,7 +1534,7 @@ function atualizar3D() {
   const comMaquete = foco != null && estado.modo === 'unidades' && montarMaquete(foco);
   if (!comMaquete && maquete.andar != null) limparMaquete();
   malhas.forEach((m) => { m.visible = !(comMaquete && m.userData.u.andar === foco); });
-  if (comMaquete) unidadesDoAndar(foco).forEach((u) => { if (!u.veu) return; const ok = passa(u); u.veu.material.color.copy(corLinear(corDe(u).c)); u.veu.material.opacity = ok ? 0.3 : 0.05; u.rot3d.material.opacity = ok ? 1 : 0.25; u.rot3d.material.transparent = true; });
+  if (comMaquete) unidadesDoAndar(foco).forEach((u) => { if (!u.veu) return; const ok = passa(u); u.veu.material.color.copy(corLinear(corDe(u).c)); u.veu.material.opacity = ok ? (estado.uniao && estado.uniao.us.includes(u) ? 0.6 : 0.3) : 0.05; u.rot3d.material.opacity = ok ? 1 : 0.25; u.rot3d.material.transparent = true; });
   fantasmas.forEach((m) => {
     const proprio = m.userData.andar != null && m.userData.andar === foco;
     m.visible = !(foco != null && !proprio);
@@ -1998,10 +2126,24 @@ const ZONAS = {
 const ZONA_GARDEN = {
   img: 'pav-garden-recorte', ar: '1410 / 1680',
   f: { 1: [13.8, 9.5, 46.5, 29.2], 3: [13.8, 29.2, 46.5, 44.3], 5: [13.8, 44.3, 46.5, 59.8], 7: [13.8, 59.8, 46.5, 75.9], 9: [13.8, 75.9, 46.5, 96.4],
-       2: [54.6, 9.5, 99.3, 29.2], 4: [54.6, 29.2, 99.3, 44.3], 6: [54.6, 44.3, 99.3, 59.8], 8: [54.6, 59.8, 99.3, 90.0] }
+       2: [54.6, 9.5, 99.3, 29.2], 4: [54.6, 29.2, 99.3, 44.3], 6: [54.6, 44.3, 99.3, 59.8], 8: [54.6, 59.8, 99.3, 90.0] },
+  // contorno de cada unidade em pixels da planta (1410 × 1680): o apartamento mais o terraço, até a jardineira
+  p: { 1: [[195, 240], [275, 240], [275, 12], [708, 12], [708, 405], [655, 405], [655, 488], [195, 488]],
+       2: [[712, 12], [1400, 12], [1400, 488], [765, 488], [765, 405], [712, 405]],
+       3: [[195, 488], [655, 488], [655, 740], [195, 740]], 5: [[195, 740], [655, 740], [655, 1005], [195, 1005]], 7: [[195, 1005], [655, 1005], [655, 1272], [195, 1272]],
+       4: [[765, 488], [1400, 488], [1400, 740], [765, 740]], 6: [[765, 740], [1400, 740], [1400, 1005], [1010, 1005], [1010, 830], [765, 830]],
+       8: [[1010, 1005], [1400, 1005], [1400, 1512], [1365, 1512], [1365, 1655], [1190, 1655], [1190, 1512], [1215, 1500], [1215, 1280], [770, 1280], [770, 1195], [1010, 1195]],
+       9: [[195, 1272], [655, 1272], [655, 1668], [275, 1668], [275, 1537], [195, 1537]] }
 };
 function zonaDe(u) {
-  if (u.andar === 3) { const r = ZONA_GARDEN.f[u.final]; return { left: r[0], top: r[1], width: r[2] - r[0], height: r[3] - r[1] }; }
+  if (u.andar === 3) {
+    const pg = ZONA_GARDEN.p[u.final];
+    if (pg) {
+      const X = pg.map((q) => q[0] / 14.10), Y = pg.map((q) => q[1] / 16.80), l = Math.min(...X), t = Math.min(...Y), w = Math.max(...X) - l, h = Math.max(...Y) - t;
+      return { left: l, top: t, width: w, height: h, poli: pg.map((q, i) => [X[i], Y[i]]), clip: 'polygon(' + pg.map((q, i) => ((X[i] - l) / w * 100).toFixed(2) + '% ' + ((Y[i] - t) / h * 100).toFixed(2) + '%').join(',') + ')' };
+    }
+    const r = ZONA_GARDEN.f[u.final]; return { left: r[0], top: r[1], width: r[2] - r[0], height: r[3] - r[1] };
+  }
   const z = ZONAS[u.tipo], col = coluna(u.final), impar = u.final % 2 === 1;
   const xs = col === 0 ? (impar ? z.x.i1 : z.x.p1) : (impar ? z.x.i : z.x.p);
   const ys = z.y[col];
@@ -2016,7 +2158,7 @@ function plantaComZonas(andar, opts = {}) {
     const r = zonaDe(u), st = corDe(u);
     const destaque = opts.destaque ? opts.destaque === u : estado.sel === u;
     const fora = opts.destaque ? opts.destaque !== u : !passa(u);
-    const b = el('button', { class: 'zona' + (fora ? ' fora' : '') + (destaque ? ' ativa' : '') + (u.ajuste ? ' ajustada' : ''), type: 'button', style: `left:${r.left}%;top:${r.top}%;width:${r.width}%;height:${r.height}%;--c:${st.c};--t:${st.t}`, title: `${u.id} · ${st.nome}` });
+    const b = el('button', { class: 'zona' + (fora ? ' fora' : '') + (destaque ? ' ativa' : '') + (u.ajuste ? ' ajustada' : ''), type: 'button', style: `left:${r.left}%;top:${r.top}%;width:${r.width}%;height:${r.height}%;--c:${st.c};--t:${st.t}` + (r.clip ? `;clip-path:${r.clip};-webkit-clip-path:${r.clip}` : ''), title: `${u.id} · ${st.nome}` });
     b.innerHTML = `<span class="zona__tag"><b>${opts.mini ? pad(u.final) : u.num}</b>${opts.mini ? '' : `<span>${m2(u.area)}</span>`}</span>`;
     b.addEventListener('click', () => selecionar(u));
     box.appendChild(b);
@@ -2132,7 +2274,44 @@ function galeria(itens, alvo) {
   alvo.append(caixa, cap);
 }
 function resetBrilho(u) { if (!u || !u.mesh) return; const [a, b] = u.mesh.userData.brilhoBase; u.mesh.userData.mats[0].emissiveIntensity = a; u.mesh.userData.mats[1].emissiveIntensity = b; }
+/* ---------- Unidades modulares: juntar vizinhas e mostrar como uma só ---------- */
+const UNIAO_AP = { '1+3': 76.21, '2+4': 84.43, '1+2+3+4': 160.64 }; // áreas privativas das junções, do book
+function opcoesUniao(u) {
+  const doAndar = (f) => UNIDADES.find((v) => v.tipo === u.tipo && v.andar === u.andar && v.final === f), op = [];
+  if (u.tipo === 'AP' && u.final <= 4) {
+    const par = doAndar({ 1: 3, 3: 1, 2: 4, 4: 2 }[u.final]);
+    if (par) { const us = [u, par].sort((a, b) => a.final - b.final); op.push({ rot: 'Juntar com o ' + par.num, us, area: UNIAO_AP[us.map((v) => v.final).join('+')], oficial: true }); }
+    const q = [1, 2, 3, 4].map(doAndar); if (q.every(Boolean)) op.push({ rot: 'Juntar os quatro', us: q, area: UNIAO_AP['1+2+3+4'], oficial: true });
+  } else if (u.tipo === 'SL') {
+    [u.final - 2, u.final + 2].forEach((f) => { const v = doAndar(f); if (v && v.lado === u.lado) { const us = [u, v].sort((a, b) => a.final - b.final); op.push({ rot: 'Juntar com a ' + v.num, us, area: us[0].area + us[1].area, oficial: false }); } });
+  }
+  return op;
+}
+function contornoUniao() {
+  const U = estado.uniao; if (!U || !estado.sel) return;
+  const b = new THREE.Box3(); U.us.forEach((v) => b.expandByObject(v.mesh));
+  const c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3());
+  estado.sel._dim = { x: t.x + 0.35, y: t.y + 0.35, z: t.z + 0.35 }; contorno.position.copy(c);
+  pinoSel.b.textContent = (U.us[0].tipo === 'AP' ? 'Aptos ' : 'Salas ') + U.us.map((v) => v.num).join(' + ');
+  pinoSel.v.set(c.x, b.max.y + 1.2, c.z);
+}
+function unir(op) { estado.uniao = op; contornoUniao(); montarFicha(estado.sel); atualizar3D(); }
+function separar() { const u = estado.sel; estado.uniao = null; if (u) selecionar(u, { voar: false }); atualizar3D(); }
+function blocoUniao(u) {
+  const U = estado.uniao, d = el('div', { class: 'ficha__aviso uniao' });
+  if (U && U.us.includes(u)) {
+    const nomes = U.us.map((v) => v.num).join(' + ');
+    d.innerHTML = `<b>Mostrando como uma só: ${nomes}</b><br>${m2(U.area)} de área privativa${U.oficial ? '' : ' (soma das duas salas)'}.<br><small style="display:block;margin-top:4px">${U.us.map((v) => v.num + ' · ' + STATUS[v.status].nome).join(' &nbsp;|&nbsp; ')}</small>`;
+    const b = el('button', { class: 'btn', type: 'button', style: 'display:block;margin-top:8px' }, 'Separar'); b.addEventListener('click', separar); d.appendChild(b);
+    return d;
+  }
+  const op = opcoesUniao(u); if (!op.length) return null;
+  d.innerHTML = '<b>Unidade modular.</b> Veja como fica unida à vizinha:<br>';
+  op.forEach((o) => { const b = el('button', { class: 'btn', type: 'button', style: 'margin:8px 8px 0 0' }, `${o.rot} · ${m2(o.area)}`); b.addEventListener('click', () => unir(o)); d.appendChild(b); });
+  return d;
+}
 function selecionar(u, opts = {}) {
+  if (estado.uniao && !estado.uniao.us.includes(u)) estado.uniao = null;
   if (estado.vista === '3d' && estado.modo !== 'unidades') definirModo('unidades', true);
   if (estado.sel && estado.sel !== u) resetBrilho(estado.sel);
   if (estado.vista === '3d' && estado.andarFoco != null && estado.andarFoco !== u.andar) limparFoco();
@@ -2144,6 +2323,7 @@ function selecionar(u, opts = {}) {
   contorno.position.copy(u.mesh.position); contorno.visible = true;
   pinoSel.b.hidden = false; pinoSel.b.textContent = (u.tipo === 'AP' ? 'Apto ' : 'Sala ') + u.num;
   pinoSel.v.set(u.mesh.position.x, u.mesh.position.y + 1.6, u.mesh.position.z + (u.lado === 'frente' ? 1.5 : -1.5));
+  contornoUniao();
   if (opts.voar || (estado.vista === '3d' && opts.voar !== false)) focarUnidade(u);
   if (estado.vista === 'pavimento' && estado.pavAndar !== u.andar) { estado.pavAndar = u.andar; }
   montarFicha(u);
@@ -2181,6 +2361,7 @@ function montarFicha(u) {
   else if (u.ajuste) cab.appendChild(el('p', { class: 'marca-reserva' }, `<b>${u.ajuste.status === 'reservado' ? 'Reservada' : 'Status alterado'} neste material</b> em ${dataCurta(u.ajuste.em)}${u.ajuste.nota ? ' · ' + esc(u.ajuste.nota) : ''}. Na planilha: ${STATUS[u.statusBase].nome.toLowerCase()}.`));
   if (u.status === 'especifico') cab.appendChild(el('p', { class: 'ficha__aviso' }, notaEspecifico(u)));
   if (u.tipo === 'SL') cab.appendChild(el('p', { class: 'ficha__aviso', style: 'background:rgba(142,195,238,.08);border-color:rgba(142,195,238,.25)' }, 'Salas integráveis: conjuntos de 65 a 130 m² ou o pavimento inteiro, com 329,88 m².'));
+  { const bu = blocoUniao(u); if (bu) cab.appendChild(bu); }
   ficha.appendChild(cab);
 
   const integ = itensIntegracao(u);
@@ -2283,7 +2464,7 @@ function vizinhos(u) {
 function fecharFicha() {
   resetBrilho(estado.sel);
   pinoSel.b.hidden = true;
-  ficha.hidden = true; estado.sel = null; contorno.visible = false;
+  ficha.hidden = true; estado.sel = null; estado.uniao = null; contorno.visible = false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (estado.vista === 'pavimento') montarPavimento();
 }
@@ -2546,10 +2727,43 @@ function iniciarSheets() {
   setInterval(() => { if (!document.hidden) lerSheets(); }, Math.max(20, +CFG.intervaloSegundos || 60) * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lerSheets(); });
 }
+/* Trava de edição: sem o código de editor (config.js → editor), o material fica só para consulta.
+   Vale no modo local (link publicado); no artefato, quem edita é definido pelo próprio compartilhamento. */
+function hashCurto(t) { let a = 0xdeadbeef ^ t.length, b = 0x41c6ce57 ^ t.length; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
+function travaEditor() {
+  if (Arm.modo !== 'local' || !CFG.editor) return;
+  const ok = lsGet('skyline-editor') === CFG.editor; Arm.trava = true; Arm.podeAdmin = ok; Arm.podeEscrever = ok;
+}
+function entrarEditor(codigo) {
+  if (hashCurto(String(codigo).trim().toLowerCase()) !== CFG.editor) return false;
+  lsSet('skyline-editor', CFG.editor); travaEditor(); return true;
+}
+function sairEditor() { try { localStorage.removeItem('skyline-editor'); } catch (e) {} travaEditor(); }
+function blocoEditor() {
+  const d = el('div', { class: 'cores-bloco' });
+  if (!Arm.trava) return d;
+  d.appendChild(el('span', { class: 'eyebrow' }, 'Edição'));
+  if (Arm.podeAdmin) {
+    d.appendChild(el('p', {}, 'Você está no <b>modo editor</b> neste aparelho: pode alterar status, reservar e trocar a planilha.'));
+    const b = el('button', { class: 'btn', type: 'button' }, 'Sair do modo editor');
+    b.addEventListener('click', () => { sairEditor(); montarPainel(); if (estado.sel && !ficha.hidden) montarFicha(estado.sel); });
+    d.appendChild(b);
+  } else {
+    d.appendChild(el('p', {}, 'Este material está em <b>modo consulta</b>. Alterar status, reservar e trocar a planilha é só para o editor.'));
+    const f = el('form', { style: 'display:flex;gap:8px;flex-wrap:wrap' });
+    const c = el('input', { class: 'campo', type: 'password', placeholder: 'Código de editor', autocomplete: 'off', 'aria-label': 'Código de editor', style: 'flex:1;min-width:140px' });
+    const b = el('button', { class: 'btn btn--sol', type: 'submit' }, 'Entrar');
+    f.append(c, b);
+    f.addEventListener('submit', (e) => { e.preventDefault(); if (entrarEditor(c.value)) { painelMsg = { ok: true, txt: 'Modo editor ativado neste aparelho.' }; montarPainel(); if (estado.sel && !ficha.hidden) montarFicha(estado.sel); } else { c.value = ''; c.placeholder = 'Código incorreto'; } });
+    d.appendChild(f);
+  }
+  return d;
+}
 async function iniciarArmazem() {
   if (CFG.planilhaUrl) { iniciarSheets(); return; }
-  carregarLocal(); recalcular();
+  carregarLocal(); travaEditor(); recalcular();
   if (!window.claude || typeof window.claude.use !== 'function') return;
+  Arm.trava = false; Arm.podeAdmin = true; Arm.podeEscrever = true;
   let db = null;
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { Arm.podeEscrever = false; Arm.podeAdmin = false; recalcular(); if (estado.sel && !ficha.hidden) montarFicha(estado.sel); return; }
@@ -2777,6 +2991,7 @@ const painel = $('#painel');
 let painelMsg = null;
 /* Cores de status: quem apresenta pode trocar aqui (fica salvo neste aparelho). Para valer para todos, use "cores" no config.js. */
 function blocoCores() {
+  if (Arm.trava && !Arm.podeAdmin) return el('div');
   const box = el('div', { class: 'cores-ed' });
   box.appendChild(el('span', { class: 'eyebrow' }, 'Cores das unidades'));
   const linha = el('div', { class: 'cores-ed__linha' });
@@ -2867,6 +3082,7 @@ function montarPainel() {
     painel.appendChild(ul);
   }
   if (Arm.modo === 'local') painel.appendChild(el('p', {}, 'Aberto direto do arquivo, as reservas ficam guardadas neste navegador. No link publicado, valem para todos que abrem o material.'));
+  painel.appendChild(blocoEditor());
   painel.appendChild(blocoCores());
   const fechar = el('button', { class: 'btn', type: 'button' }, 'Fechar');
   fechar.addEventListener('click', () => { painel.hidden = true; painelMsg = null; });
